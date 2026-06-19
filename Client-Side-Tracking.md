@@ -26,4 +26,4 @@ What `{{ takt() }}` renders depends on the `mode` set in [[Configuration]]:
 - `cdn` — a `<script>` tag pointing at the Takt CDN is rendered.
 - `asset` — a `<script>` tag pointing at a self-hosted asset is rendered.
 
-The `outbound`, `files`, and `exclude_localhost` options also shape the rendered snippet.
+The `outbound`, `files`, `file_extensions`, `tagged`, `not_found`, `exclude_localhost` and `nonce` options also shape the rendered snippet. `outbound`, `files`, `tagged` and `not_found` are opt-in autocapture toggles — each adds a token to the single `data-auto` attribute read by the bundled `takt.auto.js`; `file_extensions` narrows which downloads count. See [[Configuration]] for the full list.
