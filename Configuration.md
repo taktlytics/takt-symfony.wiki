@@ -15,6 +15,7 @@ takt:
   tagged: false         # track elements marked with data-takt-event
   not_found: false      # track 404 pageviews
   exclude_localhost: true
+  exclude: []           # path prefixes never tracked, e.g. ['/app', '/account']; requires mode: sdk
   nonce: null           # CSP nonce for the inline <script> (request-scoped)
 ```
 
@@ -33,6 +34,7 @@ takt:
 | `tagged` | bool | `false` | Track elements marked in HTML with `data-takt-event` (the `tagged` token). |
 | `not_found` | bool | `false` | Track 404 pageviews (the `404` token). |
 | `exclude_localhost` | bool | `true` | Skip events when running on localhost. |
+| `exclude` | string[] | `[]` | Path prefixes never tracked (segment-bounded), e.g. `['/app', '/account']`. **Requires `mode: sdk`** — core-php throws in other modes rather than silently dropping the paths. |
 | `nonce` | string\|null | `null` | CSP nonce for the inline `<script>`. Request-scoped — set a static value only if your policy uses one. |
 
 Autocapture is opt-in: `outbound`, `files`, `tagged` and `not_found` each add a token to the single `data-auto` attribute read by the bundled `takt.auto.js`; `file_extensions` narrows which downloads count.
