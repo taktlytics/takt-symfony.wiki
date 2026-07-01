@@ -5,18 +5,26 @@ Create `config/packages/takt.yaml`:
 ```yaml
 takt:
   domain: 'example.com'
-  endpoint: 'https://takt.example.com'
+  endpoint: 'https://taktlytics.com'   # defaults to the hosted Takt origin
   script_origin: null   # first-party origin to dodge ad-blockers (see below)
   api_key: '%env(TAKT_API_KEY)%'
-  mode: 'inline'   # inline | cdn | asset
+  mode: 'inline'   # inline | cdn | asset | sdk
   outbound: false
   files: false
   file_extensions: []   # e.g. ['pdf', 'zip']; empty keeps the tracker default list
   tagged: false         # track elements marked with data-takt-event
   not_found: false      # track 404 pageviews
   exclude_localhost: true
-  exclude: []           # path prefixes never tracked, e.g. ['/app', '/account']; requires mode: sdk
   nonce: null           # CSP nonce for the inline <script> (request-scoped)
+
+  # Advanced options — omit a key (null) to keep the tracker default.
+  sample_rate: null     # e.g. 0.5 keeps ~50% of hits
+  track_query: null     # true keeps the raw query string + hash in URLs
+  query_params: []      # params to keep when track_query is off, e.g. ['utm_source']
+  respect_dnt: null     # false stops honoring the browser Do-Not-Track header
+  enabled: null         # false disables tracking entirely (kill-switch)
+  exclude: []           # path prefixes never tracked; requires mode: sdk
+  scrub_url: null        # raw JS fn to rewrite URLs; requires mode: sdk
 ```
 
 ## Options
@@ -24,20 +32,39 @@ takt:
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `domain` | string | `''` | The site domain registered in Takt. |
-| `endpoint` | string | `https://takt.example.com` | Base URL of your Takt ingest endpoint. |
-| `script_origin` | string\|null | `null` | First-party origin to serve the tracker + derive the endpoint from (`{origin}/api/event`) — dodge ad-blockers (`endpoint` wins over it). |
-| `api_key` | string\|null | `null` | Ingest API key used for server-side events. |
-| `mode` | string | `inline` | Client snippet mode: `inline`, `cdn`, or `asset`. |
+| `endpoint` | string | `https://taktlytics.com` | Base origin of your Takt ingest endpoint. Defaults to the hosted Takt origin, so a fresh install works out of the box; set it to point at a self-hosted or custom ingest origin. |
+| `script_origin` | string\|null | `null` | First-party origin to serve the tracker + derive the endpoint from (`{origin}/api/event`) — your Takt domain or a custom domain you proxy through to dodge ad-blockers (`endpoint` wins over it). |
+| `api_key` | string\|null | `null` | Ingest API key used for server-side events only. |
+| `mode` | string | `inline` | Client snippet mode: `inline`, `cdn`, `asset`, or `sdk`. |
 | `outbound` | bool | `false` | Track outbound link clicks (the `outbound` token in `data-auto`). |
 | `files` | bool | `false` | Track file download clicks (the `downloads` token in `data-auto`). |
-| `file_extensions` | string[] | `[]` | Restrict download tracking to these extensions, e.g. `['pdf', 'zip']` — emitted as `data-downloads-ext`. Empty keeps the tracker's default list. |
+| `file_extensions` | string[] | `[]` | Restrict download tracking to these extensions, e.g. `['pdf', 'zip']`. Empty keeps the tracker's default list. |
 | `tagged` | bool | `false` | Track elements marked in HTML with `data-takt-event` (the `tagged` token). |
 | `not_found` | bool | `false` | Track 404 pageviews (the `404` token). |
 | `exclude_localhost` | bool | `true` | Skip events when running on localhost. |
-| `exclude` | string[] | `[]` | Path prefixes never tracked (segment-bounded), e.g. `['/app', '/account']`. **Requires `mode: sdk`** — core-php throws in other modes rather than silently dropping the paths. |
 | `nonce` | string\|null | `null` | CSP nonce for the inline `<script>`. Request-scoped — set a static value only if your policy uses one. |
+| `sample_rate` | float\|null | `null` | Sample a fraction of hits, e.g. `0.5` keeps ~50%. Null tracks everything. |
+| `track_query` | bool\|null | `null` | Keep the raw query string + hash in tracked URLs (default strips them). |
+| `query_params` | string[] | `[]` | Query params to keep when `track_query` is off, e.g. `['utm_source', 'utm_medium']`. |
+| `respect_dnt` | bool\|null | `null` | Set to `false` to stop honoring the browser Do-Not-Track header. |
+| `enabled` | bool\|null | `null` | Kill-switch: set to `false` to disable tracking entirely. |
+| `exclude` | string[] | `[]` | Path prefixes never tracked (segment-bounded), e.g. `['/app', '/account']`. **Requires `mode: sdk`** — core-php throws in other modes rather than silently dropping the paths. |
+| `scrub_url` | string\|null | `null` | Raw JS function to rewrite URLs before sending, e.g. `"(u) => u.split('#')[0]"`. **Requires `mode: sdk`** and is dev-controlled only — injected verbatim into the page; never build it from user input. |
 
 Autocapture is opt-in: `outbound`, `files`, `tagged` and `not_found` each add a token to the single `data-auto` attribute read by the bundled `takt.auto.js`; `file_extensions` narrows which downloads count.
+
+The advanced options (`sample_rate`, `track_query`, `query_params`, `respect_dnt`, `enabled`) map straight to the engine's tracker options: `null` means "unset" so the tracker default applies, and only a non-default value is rendered.
+
+## SDK mode: `exclude` and `scrub_url`
+
+`exclude` and `scrub_url` live only in the full SDK, so they are expressible only in `mode: sdk` (a `<script type="module">` that boots the tracker via `init()`). The minimal (≤ 1 kB) snippet used by the other modes carries neither, so `SnippetRenderer` fails fast — core-php throws — rather than silently dropping them.
+
+```yaml
+takt:
+  mode: sdk
+  exclude: ['/app', '/account']
+  scrub_url: "(u) => u.split('#')[0]"
+```
 
 ## API key via environment variable
 
