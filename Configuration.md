@@ -34,7 +34,7 @@ takt:
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `domain` | string | `''` | The site domain registered in Takt. |
-| `endpoint` | string | `https://taktlytics.com` | Base origin of your Takt ingest endpoint. Defaults to the hosted Takt origin, so a fresh install works out of the box; set it to point at a self-hosted or custom ingest origin. |
+| `endpoint` | string | `https://taktlytics.com` | Takt ingest target. Accepts the origin (`https://taktlytics.com`) or the full collect URL (`https://taktlytics.com/api/event`), normalised for both the snippet and the S2S client. Point it at your first-party proxy to collect from your own domain. |
 | `script_origin` | string\|null | `null` | First-party origin to serve the tracker + derive the endpoint from (`{origin}/api/event`) — your Takt domain or a custom domain you proxy through to dodge ad-blockers (`endpoint` wins over it). |
 | `api_key` | string\|null | `null` | Ingest API key used for server-side events only. |
 | `mode` | string | `inline` | Client snippet mode: `inline`, `cdn`, `asset`, or `sdk`. |
