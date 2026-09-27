@@ -25,6 +25,8 @@ takt:
   enabled: null         # false disables tracking entirely (kill-switch)
   exclude: []           # path prefixes never tracked; requires mode: sdk
   scrub_url: null        # raw JS fn to rewrite URLs; requires mode: sdk
+  redact_routes: []      # sensitive routes sent as their pattern; requires mode: sdk
+  route_templates: false # send every page as its route path; requires mode: sdk
 ```
 
 ## Options
@@ -50,6 +52,8 @@ takt:
 | `enabled` | bool\|null | `null` | Kill-switch: set to `false` to disable tracking entirely. |
 | `exclude` | string[] | `[]` | Path prefixes never tracked (segment-bounded), e.g. `['/app', '/account']`. **Requires `mode: sdk`** — core-php throws in other modes rather than silently dropping the paths. |
 | `scrub_url` | string\|null | `null` | Raw JS function to rewrite URLs before sending, e.g. `"(u) => u.split('#')[0]"`. **Requires `mode: sdk`** and is dev-controlled only — injected verbatim into the page; never build it from user input. |
+| `redact_routes` | string[] | `[]` | Sensitive routes sent as their pattern instead of the real path, e.g. `['/verify/{token}']`. Snippet **requires `mode: sdk`**. See [Route redaction](#route-redaction). |
+| `route_templates` | bool | `false` | Send every page as its Symfony route path (`/users/{id}`), in the snippet and in the `Takt` service. Snippet **requires `mode: sdk`**. |
 
 Autocapture is opt-in: `outbound`, `files`, `tagged` and `not_found` each add a token to the single `data-auto` attribute read by the bundled `takt.auto.js`; `file_extensions` narrows which downloads count.
 
@@ -79,5 +83,33 @@ takt:
 # .env.local
 TAKT_API_KEY=your-ingest-key
 ```
+
+## Route redaction
+
+Query strings are stripped by default, but path segments are sent as they are: `/verify/abc123` leaks the token. Since 0.6.0 (`vskstudio/takt-core-php` 0.6), two opt-in settings replace real paths with route templates, in the `takt()` snippet and in the autowired `Takt` service alike. In the snippet both **require `mode: sdk`**: the minimal snippet of the other modes cannot honor them, so the `SnippetRenderer` throws.
+
+```yaml
+takt:
+  mode: sdk
+  redact_routes: ['/verify/{token}', '/reset/{code}']
+```
+
+`redact_routes` lists the sensitive routes. A matching path is sent as the pattern, every other path keeps its real value. Patterns accept the Symfony syntax (`{token}`, `{page?}`) as well as `[param]`, `[[optional]]`, `[...rest]`, `(group)`, `:param`, `:param?`, `*` and `**`. Inline requirements and defaults are stripped from the pattern that is sent (`{id<\d+>?1}` becomes `{id}`).
+
+The browser SDK reads `{token}` as `[token]`, so a browser pageview reports `/verify/[token]` where a server event reports `/verify/{token}`. Write `/verify/[token]` if both must land on the same row.
+
+```yaml
+takt:
+  mode: sdk
+  route_templates: true
+```
+
+`route_templates` sends every page as its route path: `/users/42` becomes `/users/{id}`. The bundle then registers a private `Vskstudio\Takt\Symfony\RouteTemplate` service that resolves the `_route` of the main request through the router (`Route::getPath()`). The `takt()` function renders that path into the snippet, and the autowired `Takt` service uses it as the default `route` of every `pageview()` and `event()`. It is not translated to brackets, so browser and server both report `/users/{id}`. A request with no matched route keeps its real path, still subject to `redact_routes`.
+
+It suits fully private apps; on a public site it merges every article into one row.
+
+Resolving a route path loads the router's route collection. Under PHP-FPM, where nothing is kept between requests, this mode therefore adds a small cost to every request that renders the snippet or sends a server-side event.
+
+The WordPress plugin does not expose these options.
 
 See [[Client-Side-Tracking]] and [[Server-Side-Events]] for usage.
