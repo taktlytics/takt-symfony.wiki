@@ -2,7 +2,7 @@
 
 Symfony bundle for [Takt](https://github.com/vskstudio) analytics. It wires the Takt tracking snippet into your templates through a `{{ takt() }}` Twig function and exposes an autowired `Takt` service for server-side events.
 
-Built on top of the core library [`vskstudio/takt-core-php`](https://github.com/vskstudio/takt-core-php).
+Built on top of the core library [`vskstudio/takt-core-php`](https://github.com/taktlytics/takt-core-php).
 
 ## Install
 
